@@ -1,4 +1,4 @@
-# 🎮 Cryptic Net World of Warcraft Discord Bot  
+#  Cryptic Net World of Warcraft Discord Bot  
 
 ![Custom World of Warcraft Discord Bot](https://i.imgur.com/cre9ooV.gif)  
 
