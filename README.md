@@ -3,7 +3,9 @@
 ![Custom World of Warcraft Discord Bot](https://i.imgur.com/cre9ooV.gif)  
 
 <p align="center">
-  <a href="https://discord.gg/sAC9F3Qnvk"><img src="https://img.shields.io/discord/123456789012345678?logo=discord&style=for-the-badge" alt="Discord"></a>
+  <a href="https://discord.gg/sAC9F3Qnvk">
+  <img src="https://img.shields.io/discord/1385992450480279603?logo=discord&style=for-the-badge" alt="Discord">
+</a>
   <a href="https://github.com/Korivash/World-of-Warcraft-Discord-Bot/stargazers"><img src="https://img.shields.io/github/stars/Korivash/World-of-Warcraft-Discord-Bot?style=for-the-badge" alt="Stars"></a>
   <a href="https://github.com/Korivash/World-of-Warcraft-Discord-Bot/network/members"><img src="https://img.shields.io/github/forks/Korivash/World-of-Warcraft-Discord-Bot?style=for-the-badge" alt="Forks"></a>
   <a href="https://github.com/Korivash/World-of-Warcraft-Discord-Bot/blob/main/LICENSE"><img src="https://img.shields.io/github/license/Korivash/World-of-Warcraft-Discord-Bot?style=for-the-badge" alt="License"></a>
