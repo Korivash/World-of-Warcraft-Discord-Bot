@@ -1,25 +1,101 @@
-# 🎮 Cryptic Net World of Warcraft Bot 
+# 🎮 Cryptic Net World of Warcraft Discord Bot  
 
 ![Custom World of Warcraft Discord Bot](https://i.imgur.com/cre9ooV.gif)  
-*Discord bot for World of Warcraft self-roles, raid tracking, keystone monitoring, simulations, and guild Mythic+ status.*
+
+<p align="center">
+  <a href="https://discord.gg/sAC9F3Qnvk"><img src="https://img.shields.io/discord/123456789012345678?logo=discord&style=for-the-badge" alt="Discord"></a>
+  <a href="https://github.com/Korivash/World-of-Warcraft-Discord-Bot/stargazers"><img src="https://img.shields.io/github/stars/Korivash/World-of-Warcraft-Discord-Bot?style=for-the-badge" alt="Stars"></a>
+  <a href="https://github.com/Korivash/World-of-Warcraft-Discord-Bot/network/members"><img src="https://img.shields.io/github/forks/Korivash/World-of-Warcraft-Discord-Bot?style=for-the-badge" alt="Forks"></a>
+  <a href="https://github.com/Korivash/World-of-Warcraft-Discord-Bot/blob/main/LICENSE"><img src="https://img.shields.io/github/license/Korivash/World-of-Warcraft-Discord-Bot?style=for-the-badge" alt="License"></a>
+  <a href="https://nodejs.org/"><img src="https://img.shields.io/badge/node-%3E=18-green?style=for-the-badge&logo=node.js" alt="Node.js"></a>
+</p>
+
+*A powerful and advanced Discord bot built for World of Warcraft communities. Provides role management, guild integration, keystone tracking, trivia, SimulationCraft integration, Gemini-powered AI explanations, and automated guild status updates.*
 
 
 💬 **Need help or have questions?**  
 Join our [Support Discord](https://discord.gg/sAC9F3Qnvk)
+
 ---
 
 ## ✨ Features  
 
-✅ **Self-Roles** – Assign your WoW class/role with buttons.  
-✅ **Trivia Game** – Earn XP and climb the leaderboard by answering trivia questions.  
-✅ **Guild Integration** – Tracks guild members’ Mythic+ scores using Raider.IO.  
-✅ **Dynamic Status** – Bot rotates its status to show your guild’s top players.  
-✅ **SimulationCraft Support** – Run `/sim` to generate full HTML sim reports hosted on your bot.  
-✅ **Keystone Tracker** *(WIP)* – Automatically posts keystone updates to a dedicated channel.  
-✅ **Error Logging** – Reports crashes and errors to a set Discord channel.  
-✅ **MongoDB Atlas** – Persistent storage for users, characters, trivia, and keystones. 
+- ✅ **Self-Roles** – Assign WoW class/role with interactive buttons.  
+- ✅ **Trivia Game** – Compete in trivia, earn XP, and climb the leaderboard.  
+- ✅ **Guild Integration** – Sync with Raider.IO to track guild members’ Mythic+ scores.  
+- ✅ **Dynamic Status** – Rotates bot status to showcase top guild members and M+ scores.  
+- ✅ **SimulationCraft Support** – Run `/sim` to generate full HTML sim reports hosted on your bot.  
+- ✅ **Gemini API** – AI-generated trivia questions and explanations for raid bosses/dungeons.  
+- ✅ **Keystone Tracker** *(WIP)* – Auto-posts keystone updates to a channel.  
+- ✅ **Error Logging** – All crashes and errors logged to a set channel.  
+- ✅ **MongoDB Atlas** – Cloud-powered persistent storage.  
 
-✅ **Gemini API** – Gemini AI to generate trivia questions, and explain Raid bosses/Dungeons
+---
+
+## 📦 Installation  
+
+1. **Clone the repository**
+   ```bash
+   git clone https://github.com/Korivash/World-of-Warcraft-Discord-Bot.git
+   cd World-of-Warcraft-Discord-Bot
+   ```
+
+2. **Install dependencies**
+   ```bash
+   npm install
+   ```
+
+3. **Setup `.env` file**
+   Create a `.env` in the project root with the following:
+   ```ini
+   DISCORD_TOKEN=your_discord_bot_token
+   MONGO_URI=your_mongo_connection_string
+
+   # Guild settings
+   GUILD_NAME=Cryptic Net
+   GUILD_REALM=area-52
+   GUILD_REGION=us
+
+   # Error logs
+   ERROR_CHANNEL_ID=123456789012345678
+
+   # Keystone updates
+   KEYSTONE_CHANNEL_ID=123456789012345678
+
+   # Blizzard API (for keystone features)
+   BLIZZARD_CLIENT_ID=your_blizzard_client_id
+   BLIZZARD_CLIENT_SECRET=your_blizzard_client_secret
+
+   # Gemini API
+   GEMINI_API_KEY=your_gemini_api_key
+   ```
+
+4. **Start the bot**
+   ```bash
+   npm run start
+   ```
+
+   For development (auto-reload on changes):
+   ```bash
+   npm run dev
+   ```
+
+---
+
+## 🔧 Commands  
+
+### 📜 General  
+- `/register` → Register your main character (name, realm, region).  
+- `/sim` → Run a SimulationCraft sim for your character.  
+
+### 🎲 Trivia & AI (Gemini)  
+- `/trivia` → Start a trivia question (Gemini-powered).  
+- `/leaderboard` → View the XP leaderboard.  
+- `/explainboss` → Get AI-generated explanations of raid/dungeon bosses.  
+
+### 🏰 Guild & Keystone (WIP)  
+- `/guildstatus` → Show current guild M+ leaderboard.  
+- `/keystone` → Post/update keystone info in the designated channel.  
 
 ---
 
@@ -40,130 +116,43 @@ Join our [Support Discord](https://discord.gg/sAC9F3Qnvk)
 
 ---
 
-## ⚙️ Tech Stack  
+## 🛡️ Reliability & Safety  
 
-- [Node.js](https://nodejs.org/) (v18+)  
-- [Discord.js v14](https://discord.js.org/)  
-- [MongoDB Atlas](https://www.mongodb.com/)  
-- [Raider.IO API](https://raider.io/api)  
-- [Blizzard Battle.net API](https://develop.battle.net/) *(OAuth integration in progress)*  
-- [SimulationCraft](https://www.simulationcraft.org/)  
+- **Anti-crash handling** – Bot auto-recovers from most errors.  
+- **Error reporting** – All errors sent to your error log channel.  
+- **Gemini AI Integration** – Trivia and boss explanations are generated dynamically.  
+- **Secure storage** – Sensitive data is hidden in `.env` (ignored by Git).  
 
----
-
-## 📦 Installation  
-
-Clone the repository:
-```bash
-git clone https://github.com/yourname/wow-role-bot.git
-cd wow-role-bot
+.gitignore includes:  
+```
+.env
+node_modules/
+```
 
 ---
 
-Install dependencies:
+## 📊 Example Simulation Report  
 
-npm install
+When using `/sim`, you’ll receive results like:  
+- Spec: Protection Paladin  
+- DPS: 2,655,787  
+- Iterations: 5000  
+- Full HTML report link generated and hosted automatically  
 
-----
+---
 
-Create a .env File with the following
+## 🤝 Contributing  
 
-# Discord Bot Information
-DISCORD_TOKEN=
-MONGO_URI=
+Contributions are welcome! Please fork the repo and submit a PR with improvements.  
 
-CLIENT_ID=
-GUILD_ID=
+---
 
-# Owners & logging
-OWNER_IDS=
-ERROR_LOG_CHANNEL=
+## 📜 License  
 
-# Sim Path - You must be hosting the simming program also
-SIMC_PATH=
+MIT License. Free to use and modify with credit.  
 
-# Keytracker
-KEYSTONE_CHANNEL_ID=
-BLIZZARD_CLIENT_ID=
-BLIZZARD_CLIENT_SECRET=
-BLIZZARD_REDIRECT_URI=
-
-
-# Roles
-ADMIN_ROLE=
-MOD_ROLE=
-MEMBER_ROLE=
-
-# Trivia
-TRIVIA_CHANNEL_ID=
-GEMINI_API_KEY=
-TRIVIA_OWNER_ID=
+---
 
 
 
-
-Start the bot:
-
-npm run start
-
-
-For development with auto-reload:
-
-npm run dev
-
-🔧 Commands
-📜 General
-
-/register → Register your main character (name, realm, region).
-
-/sim → Run a SimulationCraft sim for your character.
-
-🎲 Trivia
-
-/trivia → Start a trivia question.
-
-/leaderboard → See the top XP earners.
-
-⚔️ Guild / Raider.IO
-
-Automatically syncs guild members every 5 minutes.
-
-Bot status rotates between top Mythic+ scores.
-
-🗝️ Keystone Tracker (WIP)
-
-Tracks your active keystone.
-
-Auto-posts to #keystones channel when a key changes (requires Battle.net OAuth).
-
-🛡️ Error Handling
-
-The bot catches:
-
-Uncaught Exceptions
-
-Unhandled Promise Rejections
-
-Interaction Errors
-
-All errors are automatically logged into the channel you define in .env.
-
-
--------
-## Roadmap
- Self-roles with buttons
-
- Trivia + Leaderboard system
-
- Raider.IO guild sync
-
- SimulationCraft integration
-
- Blizzard OAuth linking system
-
- Keystone tracker auto-posting
-
- Warcraft Logs integration (raid parses)
-
- Weekly affixes auto-post  ```
 
