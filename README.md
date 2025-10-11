@@ -17,7 +17,8 @@ Join our [Support Discord](https://discord.gg/sAC9F3Qnvk)
 ✅ **SimulationCraft Support** – Run `/sim` to generate full HTML sim reports hosted on your bot.  
 ✅ **Keystone Tracker** *(WIP)* – Automatically posts keystone updates to a dedicated channel.  
 ✅ **Error Logging** – Reports crashes and errors to a set Discord channel.  
-✅ **MongoDB Atlas** – Persistent storage for users, characters, trivia, and keystones.  
+✅ **MongoDB Atlas** – Persistent storage for users, characters, trivia, and keystones. 
+✅ **Gemini API** – Gemini AI to generate trivia questions, and explain Raid bosses/Dungeons
 
 ---
 
@@ -27,7 +28,7 @@ Join our [Support Discord](https://discord.gg/sAC9F3Qnvk)
 ![Role Selector](https://i.imgur.com/ncmICkS.png)  
 
 ### SimulationCraft Report
-![Simulation Report](https://i.imgur.com/qRGn6fw.png)  
+![Simulation Report](https://imgur.com/32FsTtX.png)  
 
 ### Trivia System
 ![Trivia](https://i.imgur.com/NGI6HgZ.png)  
