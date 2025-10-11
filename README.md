@@ -18,6 +18,7 @@ Join our [Support Discord](https://discord.gg/sAC9F3Qnvk)
 ✅ **Keystone Tracker** *(WIP)* – Automatically posts keystone updates to a dedicated channel.  
 ✅ **Error Logging** – Reports crashes and errors to a set Discord channel.  
 ✅ **MongoDB Atlas** – Persistent storage for users, characters, trivia, and keystones. 
+
 ✅ **Gemini API** – Gemini AI to generate trivia questions, and explain Raid bosses/Dungeons
 
 ---
