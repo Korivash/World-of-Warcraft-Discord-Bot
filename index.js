@@ -34,11 +34,11 @@ const client = new Client({
 client.commands = new Collection();
 client.interactions = new Collection();
 
-// Error handling
+
 process.on("unhandledRejection", (err) => sendErrorLog(client, err, "Unhandled Rejection"));
 process.on("uncaughtException", (err) => sendErrorLog(client, err, "Uncaught Exception"));
 
-// Load commands
+
 const commandsPath = path.join(__dirname, "Commands");
 const commandFiles = fs.readdirSync(commandsPath).filter((file) => file.endsWith(".js"));
 for (const file of commandFiles) {
@@ -49,7 +49,7 @@ for (const file of commandFiles) {
   }
 }
 
-// Load interactions
+
 const interactionsPath = path.join(__dirname, "interactions");
 if (fs.existsSync(interactionsPath)) {
   const handlerFiles = fs.readdirSync(interactionsPath).filter((f) => f.endsWith(".js"));
@@ -62,7 +62,10 @@ if (fs.existsSync(interactionsPath)) {
   }
 }
 
-// Interaction handling
+
+require("./misc/welcome")(client);
+
+
 client.on("interactionCreate", async (interaction) => {
   try {
     if (interaction.isChatInputCommand()) {
@@ -95,7 +98,7 @@ client.on("interactionCreate", async (interaction) => {
   }
 });
 
-// Ready event
+
 client.once("ready", async () => {
   log.success(`Logged in as ${client.user.tag}`);
 
@@ -112,7 +115,7 @@ client.once("ready", async () => {
     await sendErrorLog(client, e, "Initial Fetch");
   }
 
-  // Refresh guild members every 5 mins
+ 
   setInterval(async () => {
     try {
       log.info("Periodic refresh: fetching guild members...");
@@ -125,16 +128,16 @@ client.once("ready", async () => {
     }
   }, 5 * 60 * 1000);
 
-  // Keystone tracker
+ 
   setInterval(() => checkKeystones(client), 10 * 60 * 1000);
 
-  // Heartbeat
+  
   setInterval(() => {
     log.info(`💓 Heartbeat: Bot is alive as ${client.user.tag}`);
   }, 60 * 1000);
 });
 
-// Cleanup old sim reports
+
 function cleanupSimReports() {
   const reportsDir = path.join(process.cwd(), "simc_outputs");
   const maxAge = 5 * 60 * 60 * 1000;
@@ -158,14 +161,14 @@ function cleanupSimReports() {
 }
 setInterval(cleanupSimReports, 30 * 60 * 1000);
 
-// --- Express OAuth server for Blizzard linking ---
+
 const app = express();
 app.get("/callback", async (req, res) => {
   const { code, region = "us", state } = req.query;
 
   try {
     const tokenData = await exchangeCodeForToken(code, region);
-    const discordId = state; // you pass Discord ID in "state" when generating link
+    const discordId = state; 
 
     if (!discordId) return res.status(400).send("Missing Discord ID in state");
     const user = await User.findOne({ discordId });
@@ -188,11 +191,12 @@ app.get("/callback", async (req, res) => {
 
 app.listen(3000, () => log.success("[OAUTH] Listening on port 3000"));
 
-// Startup
+
 (async () => {
   await connectDB();
   await client.login(config.bot.token);
 })();
+
 
 
 
