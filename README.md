@@ -3,7 +3,7 @@
 ![Custom World of Warcraft Discord Bot](https://i.imgur.com/cre9ooV.gif)  
 
 <p align="center">
- <a href="https://discord.gg/sAC9F3Qnvk">
+ <a href="https://discord.gg/YxFRuEPSxZ">
   <img src="https://img.shields.io/badge/Join%20Our%20Discord-5865F2?logo=discord&logoColor=white&style=for-the-badge" alt="Discord">
 </a>
   <a href="https://github.com/Korivash/World-of-Warcraft-Discord-Bot/stargazers"><img src="https://img.shields.io/github/stars/Korivash/World-of-Warcraft-Discord-Bot?style=for-the-badge" alt="Stars"></a>
@@ -16,7 +16,7 @@
 
 
 💬 **Need help or have questions?**  
-Join our [Support Discord](https://discord.gg/sAC9F3Qnvk)
+Join our [Support Discord](https://discord.gg/YxFRuEPSxZ)
 
 ---
 
