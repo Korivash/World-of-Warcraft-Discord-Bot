@@ -5,7 +5,8 @@ module.exports = {
   bot: {
     token: process.env.DISCORD_TOKEN,
     clientId: process.env.CLIENT_ID,
-    owners: ["157313651001393152"]
+    // Comma-separated Discord user IDs, e.g. OWNER_IDS=123,456 (falls back to the original owner)
+    owners: (process.env.OWNER_IDS || "157313651001393152").split(",").map((id) => id.trim()).filter(Boolean)
   },
 
   guild: {
@@ -19,9 +20,9 @@ module.exports = {
   },
 
   channels: {
-    welcome: "1385992658169630841",
-    roles: "1424203663613628509",
-    logs: "1425858116192440372"
+    welcome: process.env.WELCOME_CHANNEL_ID || "1385992658169630841",
+    roles: process.env.ROLES_CHANNEL_ID || "1424203663613628509",
+    logs: process.env.LOGS_CHANNEL_ID || "1425858116192440372"
   },
 
   links: {
