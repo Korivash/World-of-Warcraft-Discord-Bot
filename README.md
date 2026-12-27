@@ -52,7 +52,7 @@ The pictures are from the guild it was made for. Yours will have your name on it
 ```bash
 git clone https://github.com/Korivash/World-of-Warcraft-Discord-Bot.git
 cd World-of-Warcraft-Discord-Bot
-npm install
+npm install --omit=dev
 ```
 
 ### 3. Settings
@@ -135,7 +135,7 @@ services/       guild refresh, key posts, status, current season
 utils/          Raider.IO, Gemini, small helpers
 ```
 
-`npm test` runs the tests. They download a small MongoDB the first time and need no Discord token. See [CONTRIBUTING.md](CONTRIBUTING.md) if you want to send something back.
+Run a plain `npm install` for the test tools, then `npm test`. The tests download a small MongoDB the first time and need no Discord token. See [CONTRIBUTING.md](CONTRIBUTING.md) if you want to send something back.
 
 ## License
 

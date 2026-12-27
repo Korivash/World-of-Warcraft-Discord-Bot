@@ -38,5 +38,9 @@
   },
   "devDependencies": {
     "mongodb-memory-server": "^12.1.0"
+  },
+  "allowScripts": {
+    "mongodb-memory-server": false,
+    "protobufjs": false
   }
 }
