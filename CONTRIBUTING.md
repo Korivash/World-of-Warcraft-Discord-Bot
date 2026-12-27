@@ -3,17 +3,17 @@
 Thanks for your interest in improving this bot! Bug reports, ideas and pull requests are welcome.
 
 ## Getting set up
-1. Fork and clone the repo, then run `npm install` (Node.js 18 or newer).
+1. Fork and clone the repo, then run `npm install` (Node.js 22.12 or newer).
 2. Copy `example.env` to `.env` and fill in your own bot token, client ID, guild ID and API keys.
-3. Change the server-specific IDs in `config.js` (owner ID, channel IDs, role IDs) to match your test server.
-4. Register slash commands with `node deploy-commands.js`, then start the bot with `node index.js`.
+3. For the role buttons, copy `roles.example.json` to `roles.json` and fill in role IDs from your test server.
+4. Register slash commands with `npm run deploy`, then start the bot with `npm start`.
 
 Never commit your `.env` file or any real token.
 
 ## Pull requests
 1. Create a branch from `main`.
 2. Keep each pull request focused on one fix or feature.
-3. Test the commands you touched on a test server.
+3. Run `npm test`, and try the commands you touched on a test server.
 4. Describe what changed and how you tested it.
 
 ## Reporting bugs

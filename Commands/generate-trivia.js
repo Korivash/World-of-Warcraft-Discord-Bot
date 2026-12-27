@@ -1,105 +1,71 @@
-const { SlashCommandBuilder, EmbedBuilder } = require('discord.js');
-const { GoogleGenerativeAI } = require('@google/generative-ai');
-const { db } = require('../db');
-const config = require('../config');
+const { randomUUID } = require("crypto");
+const { SlashCommandBuilder, EmbedBuilder, MessageFlags } = require("discord.js");
+const config = require("../config");
+const { db } = require("../db");
+const gemini = require("../utils/gemini");
 
-const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY);
-const model = genAI.getGenerativeModel({ model: 'gemini-2.5-flash' });
+const PROMPT = `Write World of Warcraft trivia questions for a guild Discord bot, about lore, expansions, raids, mounts or general gameplay.
+Each question has exactly 4 different options and one correct answer. The answer is a word-for-word copy of the correct option.
+Do not start the options with a letter or number. Only use facts you are sure about.`;
 
-const log = {
-  info: (...args) => console.log('\x1b[36m[TRIVIA]\x1b[0m', ...args),
-  error: (...args) => console.error('\x1b[31m[TRIVIA]\x1b[0m', ...args),
+const SCHEMA = {
+  type: "array",
+  items: {
+    type: "object",
+    properties: {
+      question: { type: "string" },
+      options: { type: "array", items: { type: "string" }, minItems: 4, maxItems: 4 },
+      answer: { type: "string" },
+      difficulty: { type: "string", enum: ["easy", "medium", "hard"] },
+    },
+    required: ["question", "options", "answer", "difficulty"],
+  },
 };
 
-const triviaPrompt = `
-Generate a World of Warcraft trivia question focused on the game’s lore, expansions (e.g., The War Within), raids, or general gameplay. The question must:
-- Be suitable for a guild Discord bot.
-- Include 4 multiple-choice options labeled A, B, C, D.
-- Specify the correct answer (e.g., "Correct: A").
-- Assign a difficulty level (easy, medium, or hard).
-- Return only valid JSON with no extra text, Markdown, code blocks, or formatting:
-{
-  "questionId": "short-unique-id",
-  "question": "Your question here",
-  "options": ["A: Option1", "B: Option2", "C: Option3", "D: Option4"],
-  "answer": "A: Option1",
-  "difficulty": "hard"
-}
-Example themes: The War Within, Nerub-ar Palace, guild history (e.g., Cryptic Net), mounts, or classic lore.
-`;
+const isValid = (q) =>
+  typeof q.question === "string" &&
+  Array.isArray(q.options) &&
+  new Set(q.options).size === 4 &&
+  q.options.length === 4 &&
+  q.options.every((option) => typeof option === "string" && option.length > 0 && option.length <= 1024) &&
+  q.options.includes(q.answer) &&
+  ["easy", "medium", "hard"].includes(q.difficulty);
 
 module.exports = {
+  isValid,
   data: new SlashCommandBuilder()
-    .setName('generate-trivia')
-    .setDescription('Owner-only: generate and store WoW trivia questions')
-    .addIntegerOption(option =>
-      option.setName('count')
-        .setDescription('Number of questions to generate (1-3)')
-        .setMinValue(1)
-        .setMaxValue(3)
-        .setRequired(false)
+    .setName("generate-trivia")
+    .setDescription("Owner-only: generate and store WoW trivia questions")
+    .addIntegerOption((option) =>
+      option.setName("count").setDescription("Number of questions to generate (1-10)").setMinValue(1).setMaxValue(10)
     ),
 
   async execute(interaction) {
     if (!config.bot.owners.includes(interaction.user.id)) {
-      return interaction.reply({ content: '❌ Only the owner can run this command.', ephemeral: true });
+      return interaction.reply({ content: "❌ Only the owner can run this command.", flags: MessageFlags.Ephemeral });
     }
-
-    await interaction.deferReply({ ephemeral: true });
-    const count = interaction.options.getInteger('count') || 1;
-    const newQuestions = [];
-
-    try {
-      for (let i = 0; i < count; i++) {
-        const result = await model.generateContent(triviaPrompt);
-        let responseText = result.response.text().trim();
-        responseText = responseText.replace(/```json\n?|\n?```/g, '').trim();
-
-        let generated;
-        try {
-          generated = JSON.parse(responseText);
-        } catch (parseErr) {
-          log.error('Failed to parse Gemini response:', parseErr, responseText);
-          throw new Error('Invalid response format from AI.');
-        }
-
-        if (
-          !generated.questionId ||
-          !generated.question ||
-          !generated.options ||
-          generated.options.length !== 4 ||
-          !generated.answer ||
-          !['easy', 'medium', 'hard'].includes(generated.difficulty)
-        ) {
-          throw new Error('Invalid trivia question format.');
-        }
-
-        newQuestions.push(generated);
-      }
-
-      await db.addQuestions(newQuestions);
-      log.info(`Added ${count} AI-generated trivia questions to MongoDB.`);
-
-      const embed = new EmbedBuilder()
-        .setTitle(`Generated ${count} New Trivia Question(s)`)
-        .setDescription('Questions saved to MongoDB.')
-        .setColor(0x1f8b4c)
-        .addFields(
-          newQuestions.map(q => ({
-            name: `${q.difficulty.toUpperCase()} — ${q.questionId}`,
-            value: `**Q:** ${q.question}\n**Options:** ${q.options.join(', ')}\n**Answer:** ${q.answer}`,
-          }))
-        )
-        .setFooter({ text: 'Questions ready for hourly trivia!' });
-
-      await interaction.editReply({ embeds: [embed] });
-    } catch (err) {
-      log.error('Error generating/adding questions:', err.message);
-      await interaction.editReply({ content: `❌ Error generating questions: ${err.message}`, ephemeral: true });
+    if (!gemini.isReady()) {
+      return interaction.reply({ content: "❌ GEMINI_API_KEY is not set.", flags: MessageFlags.Ephemeral });
     }
-  }
+    await interaction.deferReply({ flags: MessageFlags.Ephemeral });
+
+    const count = interaction.options.getInteger("count") ?? 1;
+    const answer = await gemini.ask(`${PROMPT}\nWrite ${count} question(s).`, {
+      responseMimeType: "application/json",
+      responseJsonSchema: SCHEMA,
+    });
+    const questions = JSON.parse(answer).filter(isValid).slice(0, count).map((q) => ({ ...q, questionId: randomUUID() }));
+    if (!questions.length) return interaction.editReply("❌ Gemini did not return a usable question. Try again.");
+
+    await db.addQuestions(questions);
+    const embed = new EmbedBuilder()
+      .setTitle(`${questions.length} new trivia question(s) saved`)
+      .setDescription("Please check the answers. AI gets lore wrong sometimes.")
+      .setColor(0x1f8b4c)
+      .addFields(questions.map((q) => ({
+        name: q.difficulty.toUpperCase(),
+        value: `**Q:** ${q.question}\n**Options:** ${q.options.join(", ")}\n**Answer:** ${q.answer}`.slice(0, 500),
+      })));
+    await interaction.editReply({ embeds: [embed] });
+  },
 };
-
-
-
-

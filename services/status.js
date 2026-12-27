@@ -1,70 +1,29 @@
 const { ActivityType } = require("discord.js");
-const colors = require("colors/safe");
-const { GuildMember } = require("../db");
+const config = require("../config");
+const { db } = require("../db");
+const log = require("../utils/log")("status");
 
-const log = {
-  info: (...args) => console.log(colors.cyan("[STATUS]"), ...args),
-  error: (...args) => console.error(colors.red("[STATUS]"), ...args),
-};
+const INTERVAL_MS = 15000;
 
-let guildStatusMessages = [];
-
-async function buildStatusMessages() {
-  try {
-    const members = await GuildMember.find({ mythicScore: { $gt: 0 } })
-      .sort({ mythicScore: -1 })
-      .lean();
-
-    if (!members || members.length === 0) {
-      guildStatusMessages = [() => "No guild members with Mythic+ scores"];
-      return;
-    }
-
-    guildStatusMessages = members.map(
-      (m) => () => `${m.name} — Mythic+ Score: ${m.mythicScore}`
-    );
-
-    log.info(`Loaded ${guildStatusMessages.length} status messages`);
-  } catch (err) {
-    log.error("Failed to build status messages:", err);
-    guildStatusMessages = [() => "Error fetching guild members"];
-  }
-}
-
-async function rotateStatus(client, intervalMs = 15000) {
-  await buildStatusMessages();
-  let i = 0;
-
-  setInterval(async () => {
-    if (guildStatusMessages.length === 0) {
-      await buildStatusMessages();
-    }
-
-    const message =
-      guildStatusMessages.length > 0
-        ? guildStatusMessages[i % guildStatusMessages.length]()
-        : "No status available";
-
+async function rotateStatus(client) {
+  if (!config.guild.name) return;
+  let members = [];
+  let position = 0;
+  const next = async () => {
     try {
-      client.user.setActivity({
-        name: message,
-        type: ActivityType.Custom, 
-      });
-    } catch (e) {
-      log.error("Failed to set activity:", e);
+      if (position >= members.length) {
+        members = await db.topGuildMembers();
+        position = 0;
+      }
+      const member = members[position++];
+      const text = member ? `${member.name} — Mythic+ Score: ${member.mythicScore}` : `Watching over ${config.guild.name}`;
+      client.user.setActivity({ name: text, type: ActivityType.Custom });
+    } catch (error) {
+      log.error("Could not change the status:", error.message);
     }
-
-    i++;
-  }, intervalMs);
-
-  log.info("Status rotation started.");
+  };
+  await next();
+  setInterval(next, INTERVAL_MS);
 }
 
-module.exports = { rotateStatus, buildStatusMessages };
-
-
-
-
-
-
-
+module.exports = { rotateStatus };

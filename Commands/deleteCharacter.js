@@ -1,4 +1,4 @@
-const { SlashCommandBuilder, ActionRowBuilder, StringSelectMenuBuilder } = require("discord.js");
+const { SlashCommandBuilder, ActionRowBuilder, StringSelectMenuBuilder, MessageFlags } = require("discord.js");
 const { db } = require("../db");
 
 module.exports = {
@@ -7,79 +7,36 @@ module.exports = {
     .setDescription("Delete one of your registered characters."),
 
   async execute(interaction) {
-    const userId = interaction.user.id;
-    const characters = await db.listCharacters(userId);
-
-    if (!characters || characters.length === 0) {
-      return interaction.reply({
-        content: "❌ You have no registered characters.",
-        ephemeral: true,
-      });
+    const characters = await db.listCharacters(interaction.user.id);
+    if (!characters.length) {
+      return interaction.reply({ content: "❌ You have no registered characters.", flags: MessageFlags.Ephemeral });
     }
 
-    const options = characters.map((c, idx) => ({
-      label: `${c.name} (${c.realm}, ${c.region.toUpperCase()})`,
-      value: `${idx}`,
-    }));
-
-    const selectMenu = new StringSelectMenuBuilder()
+    const menu = new StringSelectMenuBuilder()
       .setCustomId("delete-character-menu")
       .setPlaceholder("Select a character to delete")
-      .addOptions(options);
-
-    const row = new ActionRowBuilder().addComponents(selectMenu);
-
-    await interaction.reply({
+      .addOptions(characters.slice(0, 25).map((c, i) => ({
+        label: `${c.name} (${c.realm}, ${c.region.toUpperCase()})`.slice(0, 100),
+        value: String(i),
+      })));
+    const response = await interaction.reply({
       content: "Select a character to delete:",
-      components: [row],
-      ephemeral: true,
+      components: [new ActionRowBuilder().addComponents(menu)],
+      flags: MessageFlags.Ephemeral,
+      withResponse: true,
     });
 
-    const collector = interaction.channel.createMessageComponentCollector({
-      filter: (i) => i.user.id === interaction.user.id && i.customId === "delete-character-menu",
-      time: 60_000,
-    });
-
-    collector.on("collect", async (i) => {
-      const selectedIndex = parseInt(i.values[0], 10);
-      const selectedChar = characters[selectedIndex];
-
-      if (!selectedChar) {
-        return i.reply({
-          content: "❌ Character not found.",
-          ephemeral: true,
-        });
-      }
-
-      const result = await db.deleteCharacter(userId, selectedChar.name, selectedChar.realm);
-
-      if (result.success) {
-        await i.update({
-          content: `✅ Character **${selectedChar.name} - ${selectedChar.realm}** has been deleted.`,
-          components: [],
-        });
-      } else {
-        await i.update({
-          content: `❌ ${result.message}`,
-          components: [],
-        });
-      }
-
-      collector.stop();
-    });
-
-    collector.on("end", async (collected) => {
-      if (!collected.size) {
-        // ⚠️ Use followUp instead of editReply, so we don’t double-ack
-        await interaction.followUp({
-          content: "⌛ No character was selected in time.",
-          ephemeral: true,
-        });
-      }
+    let choice;
+    try {
+      choice = await response.resource.message.awaitMessageComponent({ time: 60_000 });
+    } catch {
+      return interaction.editReply({ content: "⌛ No character was selected in time.", components: [] });
+    }
+    const character = characters[Number(choice.values[0])];
+    const deleted = await db.deleteCharacter(interaction.user.id, character);
+    await choice.update({
+      content: deleted ? `✅ **${character.name} - ${character.realm}** has been deleted.` : "❌ Character not found.",
+      components: [],
     });
   },
 };
-
-
-
-

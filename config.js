@@ -1,97 +1,49 @@
-// config.js
-require("dotenv").config();
+const fs = require("fs");
+const path = require("path");
+require("dotenv").config({ path: path.join(__dirname, ".env"), quiet: true });
+
+const env = (name, fallback = "") => (process.env[name] || "").trim() || fallback;
+const list = (name) => env(name).split(",").map((part) => part.trim()).filter(Boolean);
+
+function readRoles() {
+  const file = path.join(__dirname, "roles.json");
+  if (!fs.existsSync(file)) return {};
+  return Object.fromEntries(
+    Object.entries(JSON.parse(fs.readFileSync(file, "utf8"))).filter(([, id]) => /^\d{17,20}$/.test(id))
+  );
+}
 
 module.exports = {
   bot: {
-    token: process.env.DISCORD_TOKEN,
-    clientId: process.env.CLIENT_ID,
-    owners: ["157313651001393152"]
+    token: env("DISCORD_TOKEN"),
+    clientId: env("CLIENT_ID"),
+    guildId: env("GUILD_ID"),
+    owners: list("OWNER_IDS"),
   },
-
   guild: {
-    id: process.env.GUILD_ID
+    name: env("GUILD_NAME"),
+    realm: env("GUILD_REALM"),
+    region: env("GUILD_REGION", "us").toLowerCase(),
   },
-
+  channels: {
+    welcome: env("WELCOME_CHANNEL_ID"),
+    roles: env("ROLES_CHANNEL_ID"),
+    trivia: env("TRIVIA_CHANNEL_ID"),
+    keystones: env("KEYSTONE_CHANNEL_ID"),
+    errors: env("ERROR_LOG_CHANNEL"),
+  },
   embed: {
     color: 0x00bfff,
-    footer: "Cryptic Net",
-    logo: "https://i.imgur.com/cre9ooV.gif"
+    logo: env("LOGO_URL"),
   },
-
-  channels: {
-    welcome: "1385992658169630841",
-    roles: "1424203663613628509",
-    logs: "1425858116192440372"
+  roles: readRoles(),
+  mongoUri: env("MONGO_URI"),
+  raiderIoKey: env("RAIDER_IO_API_KEY"),
+  expansionId: Number(env("RAIDER_IO_EXPANSION_ID", "11")),
+  simcPath: env("SIMC_PATH"),
+  gemini: {
+    key: env("GEMINI_API_KEY"),
+    model: env("GEMINI_MODEL", "gemini-3.8-flash"),
   },
-
-  links: {
-    support: "https://discord.gg/<YOUR_SUPPORT_INVITE>",
-    invite: `https://discord.com/oauth2/authorize?client_id=${process.env.CLIENT_ID}&permissions=8&scope=bot%20applications.commands`,
-    website: "https://www.korivash.com"
-  },
-
-  emojis: {
-    success: "✅",
-    error: "❌",
-    loading: "⏳"
-  },
-
-  roles: {
-    ids: {
-      warrior: "1386315758254035137",
-      hunter: "1386315760078422179",
-      mage: "1386315763178016821",
-      deathknight: "1386315761756278846",
-      druid: "1386315765371900017",
-      monk: "1386315765048934440",
-      shaman: "1386315762985074808",
-      priest: "1386315761253093376",
-      warlock: "1386315764440764588",
-      rogue: "1386315760766418974",
-      paladin: "1386315759499743270",
-      demonhunter: "1386315766265155706",
-      evoker: "1386315768135815218",
-      tank: "1385992597935493281",
-      healer: "1385992596920467586",
-      dps: "1385992595716444271"
-    },
-    admin: process.env.ADMIN_ROLE,
-    mod: process.env.MOD_ROLE,
-    member: process.env.MEMBER_ROLE
-  },
-
-  trivia: {
-    channelId: "1424697825119305769",
-    intervalMs: 3600000,
-    answerTimeoutMs: 1800000,
-    wrongCooldownMs: 600000,
-    correctPauseMs: 60000,
-    countdownIntervalMs: 30000,
-    postDelayMs: 10000,
-    xpPerCorrect: 10
-  },
-
-  raiderIO: {
-    baseUrl: "https://raider.io/api/v1",
-    apiKey: process.env.RAIDER_IO_API_KEY
-  },
-
-  blizzard: {
-    clientId: process.env.BLIZZARD_CLIENT_ID,
-    clientSecret: process.env.BLIZZARD_CLIENT_SECRET,
-    region: "us"
-  },
-
-  ai: {
-    geminiKey: process.env.GEMINI_API_KEY
-  },
-
-  database: {
-    mongoUri: process.env.MONGO_URI
-  },
-
-  logging: {
-    errorChannel: process.env.ERROR_LOG_CHANNEL
-  }
+  regions: ["us", "eu", "kr", "tw"],
 };
-

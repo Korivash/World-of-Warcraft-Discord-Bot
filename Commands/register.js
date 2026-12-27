@@ -1,77 +1,30 @@
-// Commands/register.js
-const { SlashCommandBuilder } = require("discord.js");
+const { SlashCommandBuilder, MessageFlags } = require("discord.js");
+const config = require("../config");
 const { db } = require("../db");
+const raiderio = require("../utils/raiderio");
+const { addCharacterOptions } = require("../utils/wow");
 
 module.exports = {
-  data: new SlashCommandBuilder()
-    .setName("register")
-    .setDescription("Register your main character or add multiple characters.")
-    .addStringOption(option =>
-      option.setName("name")
-        .setDescription("Your character name")
-        .setRequired(true))
-    .addStringOption(option =>
-      option.setName("realm")
-        .setDescription("Your character realm")
-        .setRequired(true))
-    .addStringOption(option =>
-      option.setName("region")
-        .setDescription("Your character region (us, eu, etc.)")
-        .setRequired(true)),
+  data: addCharacterOptions(
+    new SlashCommandBuilder().setName("register").setDescription("Register one of your characters."),
+    config.regions
+  ),
 
   async execute(interaction) {
-    const userId = interaction.user.id;
-    const characterName = interaction.options.getString("name");
-    const realm = interaction.options.getString("realm");
+    await interaction.deferReply({ flags: MessageFlags.Ephemeral });
     const region = interaction.options.getString("region");
-
+    let profile;
     try {
-      // Fetch or create user doc from DB
-      const user = await db.getOrCreateUser(userId);
-
-      // Ensure characters array exists
-      if (!user.characters) user.characters = [];
-
-      // Check duplicate
-      const exists = user.characters.find(
-        c => c.name.toLowerCase() === characterName.toLowerCase() &&
-             c.realm.toLowerCase() === realm.toLowerCase()
+      profile = await raiderio.character(
+        { region, name: interaction.options.getString("name"), realm: interaction.options.getString("realm") },
+        ["gear"]
       );
-
-      if (exists) {
-        return interaction.reply({
-          content: `❌ Character **${characterName}** is already registered!`,
-          ephemeral: true,
-        });
-      }
-
-      // Add character
-      user.characters.push({
-        name: characterName,
-        realm,
-        region,
-        mythicScore: 0
-      });
-
-      await user.save();
-
-      await interaction.reply({
-        content: `✅ Character **${characterName}** registered successfully!`,
-        ephemeral: true,
-      });
-    } catch (err) {
-      console.error("[REGISTER] Error:", err);
-      if (!interaction.replied && !interaction.deferred) {
-        await interaction.reply({ content: "❌ Failed to register character.", ephemeral: true });
-      }
-      throw err; // Bubble up so error logger catches it
+    } catch (error) {
+      if (!raiderio.isNotFound(error)) throw error;
+      return interaction.editReply("❌ Raider.IO does not know that character. Check the spelling of the name and the realm.");
     }
+    const { name, realm } = profile;
+    const result = await db.registerCharacter(interaction.user.id, { name, realm, region });
+    await interaction.editReply(result.success ? `✅ **${name} - ${realm}** registered!` : `❌ ${result.message}`);
   },
 };
-
-
-
-
-
-
-

@@ -1,29 +1,13 @@
 const mongoose = require("mongoose");
 const config = require("./config");
+const { realmSlug } = require("./utils/wow");
 
-async function connectDB() {
-  if (!config.database?.mongoUri) {
-    console.error("[DB] MONGO_URI not set in environment!");
-    process.exit(1);
-  }
+const MAX_CHARACTERS = 25;
 
-  try {
-    await mongoose.connect(config.database.mongoUri);
-    console.log("[DB] MongoDB connected");
-  } catch (err) {
-    console.error("[DB] MongoDB connection error:", err);
-    process.exit(1);
-  }
-}
-
-// Character subdocument schema
 const characterSchema = new mongoose.Schema({
   name: { type: String, required: true },
   realm: { type: String, required: true },
   region: { type: String, required: true },
-  mythic_score: { type: Number, default: 0 },
-
-  // Keystone tracking
   current_keystone: {
     dungeon: { type: String, default: null },
     level: { type: Number, default: null },
@@ -31,18 +15,8 @@ const characterSchema = new mongoose.Schema({
   },
 }, { _id: false });
 
-// User schema
-const userSchema = new mongoose.Schema({
-  discordId: { type: String, unique: true, index: true },
-
-  // Blizzard OAuth tokens for pulling player profile/keystones
-  blizzardAuth: {
-    region: { type: String, default: "us" },
-    access_token: { type: String, default: null },
-    refresh_token: { type: String, default: null },
-    expires_at: { type: Number, default: null }, // epoch ms
-  },
-
+const User = mongoose.model("User", new mongoose.Schema({
+  discordId: { type: String, unique: true },
   xp: { type: Number, default: 0 },
   trivia: {
     correct: { type: Number, default: 0 },
@@ -51,148 +25,105 @@ const userSchema = new mongoose.Schema({
     lastWrongAt: { type: Date, default: null },
   },
   characters: { type: [characterSchema], default: [] },
-}, { timestamps: true });
+}, { timestamps: true }));
 
-// Trivia questions schema
-const triviaSchema = new mongoose.Schema({
+const TriviaQuestion = mongoose.model("TriviaQuestion", new mongoose.Schema({
   questionId: { type: String, unique: true },
   question: String,
   options: [String],
   answer: String,
   difficulty: { type: String, default: "easy" },
-}, { timestamps: true });
+}, { timestamps: true }));
 
-// Guild members schema
-const guildMemberSchema = new mongoose.Schema({
+const GuildMember = mongoose.model("GuildMember", new mongoose.Schema({
   name: String,
   realm: String,
   mythicScore: { type: Number, default: 0 },
-}, { timestamps: true });
+}, { timestamps: true }));
 
-const User = mongoose.model("User", userSchema);
-const TriviaQuestion = mongoose.model("TriviaQuestion", triviaSchema);
-const GuildMember = mongoose.model("GuildMember", guildMemberSchema);
+const sameCharacter = (a, b) =>
+  a.name.toLowerCase() === b.name.toLowerCase() &&
+  realmSlug(a.realm) === realmSlug(b.realm) &&
+  a.region.toLowerCase() === b.region.toLowerCase();
+
+const getOrCreateUser = (discordId) =>
+  User.findOneAndUpdate({ discordId }, {}, { upsert: true, returnDocument: "after", setDefaultsOnInsert: true });
 
 const db = {
-  // Guild members
-  async getGuildMembers() {
-    return GuildMember.find().lean();
-  },
-  async setGuildMembers(members) {
-    await GuildMember.deleteMany({});
-    if (members?.length) await GuildMember.insertMany(members);
-    return true;
-  },
-
-  // Users & characters
-  async getOrCreateUser(discordId) {
-    let u = await User.findOne({ discordId });
-    if (!u) u = await User.create({ discordId });
-    return u;
-  },
+  getOrCreateUser,
 
   async registerCharacter(discordId, character) {
-    const user = await db.getOrCreateUser(discordId);
-
-    const exists = user.characters.find(
-      c =>
-        c.name.toLowerCase() === character.name.toLowerCase() &&
-        c.realm.toLowerCase() === character.realm.toLowerCase()
-    );
-
-    if (exists) {
-      return { success: false, message: `Character ${character.name} already registered.` };
+    const user = await getOrCreateUser(discordId);
+    if (user.characters.some((known) => sameCharacter(known, character))) {
+      return { success: false, message: `**${character.name}** is already registered.` };
     }
-
+    if (user.characters.length >= MAX_CHARACTERS) {
+      return { success: false, message: `You already have ${MAX_CHARACTERS} characters. Remove one with /delete-character first.` };
+    }
     user.characters.push(character);
-    await user.save();
-    return { success: true, character };
-  },
-
-  async deleteCharacter(discordId, name, realm) {
-    const user = await db.getOrCreateUser(discordId);
-    const initialCount = user.characters.length;
-
-    user.characters = user.characters.filter(
-      c => !(c.name === name && c.realm === realm)
-    );
-
-    if (user.characters.length === initialCount) {
-      return { success: false, message: "Character not found." };
-    }
-
     await user.save();
     return { success: true };
   },
 
-  async listCharacters(discordId) {
-    const user = await db.getOrCreateUser(discordId);
-    return user.characters || [];
-  },
-
-  // Trivia
-  async addTriviaXP(discordId, amount = 10) {
-    const u = await db.getOrCreateUser(discordId);
-    u.xp += amount;
-    u.trivia.correct += 1;
-    await u.save();
-    return u;
-  },
-  async recordWrong(discordId) {
-    const u = await db.getOrCreateUser(discordId);
-    u.trivia.wrong += 1;
-    u.trivia.lastWrongAt = new Date();
-    await u.save();
-    return u;
-  },
-  async hasAnswered(discordId, qid) {
-    const u = await db.getOrCreateUser(discordId);
-    return u.trivia.answeredIds.includes(qid);
-  },
-  async markAnswered(discordId, qid) {
-    const u = await db.getOrCreateUser(discordId);
-    if (!u.trivia.answeredIds.includes(qid)) {
-      u.trivia.answeredIds.push(qid);
-      await u.save();
-    }
+  async deleteCharacter(discordId, character) {
+    const user = await getOrCreateUser(discordId);
+    const index = user.characters.findIndex((known) => sameCharacter(known, character));
+    if (index === -1) return false;
+    user.characters.splice(index, 1);
+    await user.save();
     return true;
   },
-  async leaderboard(limit = 10) {
-    return User.find({ "trivia.correct": { $gt: 0 } })
-      .sort({ xp: -1 })
-      .limit(limit)
-      .lean();
+
+  async listCharacters(discordId) {
+    const user = await User.findOne({ discordId }).lean();
+    return user?.characters ?? [];
   },
 
-  // Trivia questions
-  async addQuestions(questions) {
-    if (!Array.isArray(questions)) questions = [questions];
-    const docs = questions.map(q => ({
-      updateOne: {
-        filter: { questionId: q.questionId },
-        update: { $set: q },
-        upsert: true,
-      }
-    }));
-    if (docs.length) await TriviaQuestion.bulkWrite(docs);
+  usersWithCharacters: () => User.find({ "characters.0": { $exists: true } }).lean(),
+
+  saveKeystone: (discordId, { name, realm, region }, keystone) =>
+    User.updateOne(
+      { discordId, characters: { $elemMatch: { name, realm, region } } },
+      { $set: { "characters.$.current_keystone": keystone } }
+    ),
+
+  async recordCorrect(discordId, questionId, xp) {
+    const result = await User.updateOne(
+      { discordId, "trivia.answeredIds": { $ne: questionId } },
+      { $inc: { xp, "trivia.correct": 1 }, $push: { "trivia.answeredIds": questionId } }
+    );
+    return result.modifiedCount === 1;
   },
-  async countQuestions() {
-    return TriviaQuestion.countDocuments();
+
+  recordWrong: (discordId) =>
+    User.updateOne({ discordId }, { $inc: { "trivia.wrong": 1 }, $set: { "trivia.lastWrongAt": new Date() } }),
+
+  triviaLeaderboard: (limit = 10) =>
+    User.find({ "trivia.correct": { $gt: 0 } }).sort({ xp: -1 }).limit(limit).lean(),
+
+  async addQuestions(questions) {
+    await TriviaQuestion.insertMany(questions);
   },
   async getRandomQuestion() {
-    const count = await TriviaQuestion.countDocuments();
-    if (!count) return null;
-    const skip = Math.floor(Math.random() * count);
-    return TriviaQuestion.findOne().skip(skip).lean();
+    const [question] = await TriviaQuestion.aggregate([{ $sample: { size: 1 } }]);
+    return question ?? null;
   },
-  async findQuestionById(questionId) {
-    return TriviaQuestion.findOne({ questionId }).lean();
-  }
+  findQuestion: (questionId) => TriviaQuestion.findOne({ questionId }).lean(),
+
+  topGuildMembers: (limit) => {
+    const query = GuildMember.find({ mythicScore: { $gt: 0 } }).sort({ mythicScore: -1 });
+    return (limit ? query.limit(limit) : query).lean();
+  },
+  saveScore: (name, realm, mythicScore) =>
+    GuildMember.updateOne({ name, realm }, { $set: { mythicScore } }, { upsert: true }),
+  async keepOnlyMembers(members) {
+    const known = new Set(members.map((member) => `${member.name}|${member.realm}`));
+    const stored = await GuildMember.find().lean();
+    const gone = stored.filter((member) => !known.has(`${member.name}|${member.realm}`)).map((member) => member._id);
+    if (gone.length) await GuildMember.deleteMany({ _id: { $in: gone } });
+  },
 };
 
-module.exports = { connectDB, db, mongoose, User, TriviaQuestion, GuildMember };
+const connectDB = () => mongoose.connect(config.mongoUri, { serverSelectionTimeoutMS: 10000 });
 
-
-
-
-
+module.exports = { connectDB, db, mongoose };

@@ -1,64 +1,47 @@
-const fetch = require("node-fetch");
-const { User } = require("../db");
-const colors = require("colors/safe");
+const config = require("../config");
+const { db } = require("../db");
+const raiderio = require("../utils/raiderio");
+const log = require("../utils/log")("keystones");
 
-const log = {
-  info: (...a) => console.log(colors.cyan("[KEYSTONE]"), ...a),
-  error: (...a) => console.error(colors.red("[KEYSTONE]"), ...a),
-};
+const INTERVAL_MS = 10 * 60 * 1000;
 
 async function checkKeystones(client) {
-  try {
-    const users = await User.find({ "characters.0": { $exists: true } }).lean();
-    if (!users.length) return;
+  const channel = await client.channels.fetch(config.channels.keystones);
+  for (const user of await db.usersWithCharacters()) {
+    for (const character of user.characters) {
+      try {
+        const data = await raiderio.character(character, ["mythic_plus_recent_runs"]);
+        const run = data.mythic_plus_recent_runs?.[0];
+        if (!run) continue;
 
-    for (const user of users) {
-      for (const char of user.characters) {
-        const url = `https://raider.io/api/v1/characters/profile?region=${char.region}&realm=${char.realm}&name=${char.name}&fields=mythic_plus_weekly_highest_level_runs`;
+        const completedAt = new Date(run.completed_at);
+        const last = character.current_keystone?.completed_at;
+        if (last && completedAt <= new Date(last)) continue;
 
-        try {
-          const res = await fetch(url);
-          if (!res.ok) throw new Error(`HTTP ${res.status}`);
-          const data = await res.json();
-
-          const latestRun = data.mythic_plus_weekly_highest_level_runs?.[0];
-          if (!latestRun) continue;
-
-          const completedAt = new Date(latestRun.completed_at);
-          const newKey = {
-            dungeon: latestRun.dungeon,
-            level: latestRun.mythic_level,
-            completed_at: completedAt,
-          };
-
-          const prevChar = char.current_keystone || {};
-
-          if (!prevChar.completed_at || completedAt > new Date(prevChar.completed_at)) {
-            await User.updateOne(
-              { discordId: user.discordId, "characters.name": char.name, "characters.realm": char.realm },
-              { $set: { "characters.$.current_keystone": newKey } }
-            );
-
-            log.info(`${char.name} completed ${latestRun.dungeon} +${latestRun.mythic_level}`);
-
-            const channelId = process.env.KEYSTONE_CHANNEL_ID;
-            if (channelId) {
-              const channel = await client.channels.fetch(channelId).catch(() => null);
-              if (channel) {
-                channel.send(
-                  `🗝️ **${char.name}** completed **${latestRun.dungeon} +${latestRun.mythic_level}**!`
-                );
-              }
-            }
-          }
-        } catch (err) {
-          log.error(`Error checking ${char.name}-${char.realm}:`, err.message);
-        }
+        await db.saveKeystone(user.discordId, character, {
+          dungeon: run.dungeon,
+          level: run.mythic_level,
+          completed_at: completedAt,
+        });
+        // The first check only sets the starting point, or a new character would announce an old run.
+        if (!last) continue;
+        const result = run.num_keystone_upgrades > 0 ? "in time" : "over time";
+        await channel.send(`🗝️ **${character.name}** completed **${run.dungeon} +${run.mythic_level}** ${result}!`);
+      } catch (error) {
+        log.error(`${character.name}-${character.realm}:`, error.message);
       }
     }
-  } catch (err) {
-    log.error("Keystone tracker error:", err);
   }
 }
 
-module.exports = { checkKeystones };
+async function watchKeystones(client) {
+  if (!config.channels.keystones) return;
+  try {
+    await checkKeystones(client);
+  } catch (error) {
+    log.error("Check failed:", error.message);
+  }
+  setTimeout(() => watchKeystones(client), INTERVAL_MS);
+}
+
+module.exports = { watchKeystones, checkKeystones };

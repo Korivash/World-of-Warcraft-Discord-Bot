@@ -1,39 +1,26 @@
+const { MessageFlags } = require("discord.js");
 const config = require("../config");
 
 module.exports = {
-  type: "button",
-  async execute(interaction, client) {
-    const roleIds = config.roles.ids;
-    const key = interaction.customId; // e.g. "warrior", "healer"
-    const roleId = roleIds[key];
+  async execute(interaction) {
+    if (!interaction.isButton() || !interaction.customId.startsWith("role:")) return false;
 
-    if (!roleId) return false; // Not a role button
-
-    const member = await interaction.guild.members.fetch(interaction.user.id);
-    const role = interaction.guild.roles.cache.get(roleId);
-
+    const reply = (content) => interaction.reply({ content, flags: MessageFlags.Ephemeral });
+    const role = interaction.guild.roles.cache.get(config.roles[interaction.customId.slice(5)]);
     if (!role) {
-      await interaction.reply({
-        content: "❌ Role not found on this server.",
-        ephemeral: true,
-      });
+      await reply("❌ That role does not exist on this server.");
       return true;
     }
 
-    if (member.roles.cache.has(roleId)) {
-      await member.roles.remove(roleId).catch(() => {});
-      await interaction.reply({
-        content: `✅ Removed role **${role.name}**`,
-        ephemeral: true,
-      });
-    } else {
-      await member.roles.add(roleId).catch(() => {});
-      await interaction.reply({
-        content: `✅ Added role **${role.name}**`,
-        ephemeral: true,
-      });
+    const member = await interaction.guild.members.fetch(interaction.user.id);
+    const hasRole = member.roles.cache.has(role.id);
+    try {
+      await (hasRole ? member.roles.remove(role) : member.roles.add(role));
+    } catch {
+      await reply(`❌ I am not allowed to change **${role.name}**. My own role has to be above it in the server settings.`);
+      return true;
     }
-
-    return true; // Handled
+    await reply(`✅ ${hasRole ? "Removed" : "Added"} role **${role.name}**`);
+    return true;
   },
 };

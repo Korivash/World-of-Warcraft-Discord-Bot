@@ -1,48 +1,42 @@
 {
   "name": "wow-role-bot",
   "version": "1.2.3",
-  "description": "Discord bot for World of Warcraft self-roles, raid tracking, trivia, guild status, and AI-powered features using slash commands, buttons, and dynamic statuses.",
+  "description": "Discord bot for World of Warcraft guilds: self-roles, Mythic+ scores and key posts, armory lookups, SimulationCraft and trivia.",
+  "private": true,
   "main": "index.js",
   "scripts": {
     "start": "node index.js",
-    "dev": "nodemon index.js",
-    "deploy": "node deploy-commands.js"
+    "dev": "node --watch index.js",
+    "deploy": "node deploy-commands.js",
+    "test": "node --test"
   },
   "keywords": [
     "discord",
     "discord.js",
     "bot",
     "wow",
-    "roles",
-    "self-role",
     "raider.io",
     "mythic-plus",
-    "guild-status",
+    "simulationcraft",
     "trivia",
-    "ai",
     "gemini"
   ],
   "author": "Korivash",
   "license": "MIT",
-  "dependencies": {
-    "@google/generative-ai": "^0.24.1",
-    "axios": "^1.12.2",
-    "cheerio": "^1.0.0",
-    "colors": "^1.4.0",
-    "discord.js": "^14.23.2",
-    "dotenv": "^16.4.5",
-    "express": "^4.21.2",
-    "mongoose": "^7.6.3",
-    "node-cache": "^5.1.2",
-    "node-fetch": "^2.7.0",
-    "puppeteer": "^24.23.0",
-    "tmp": "^0.2.5",
-    "uuid": "^13.0.0"
-  },
-  "devDependencies": {
-    "nodemon": "^3.1.4"
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Korivash/World-of-Warcraft-Discord-Bot.git"
   },
   "engines": {
-    "node": ">=18.17.0"
+    "node": ">=22.12"
+  },
+  "dependencies": {
+    "@google/genai": "^3.12.0",
+    "discord.js": "^14.29.0",
+    "dotenv": "^18.0.10",
+    "mongoose": "^9.13.6"
+  },
+  "devDependencies": {
+    "mongodb-memory-server": "^12.1.0"
   }
 }

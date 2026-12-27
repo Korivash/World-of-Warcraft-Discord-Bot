@@ -1,207 +1,66 @@
-const { Client, GatewayIntentBits, Partials, Collection } = require("discord.js");
-require("dotenv").config();
-const colors = require("colors/safe");
-const express = require("express");
-const { connectDB, User } = require("./db");
-const { fetchGuildMembers, updateMythicScores } = require("./services/raider");
-const { cycleTrivia, handleTriviaInteraction } = require("./misc/trivia");
+const { Client, Events, GatewayIntentBits, MessageFlags } = require("discord.js");
+const config = require("./config");
+const loadCommands = require("./loadCommands");
+const { connectDB } = require("./db");
+const roleButtons = require("./interactions/roles");
 const { postRoles } = require("./misc/postRoles");
+const { cycleTrivia, handleTriviaInteraction } = require("./misc/trivia");
+const welcome = require("./misc/welcome");
+const { watchKeystones } = require("./services/keystoneTracker");
+const { keepGuildFresh } = require("./services/raider");
 const { rotateStatus } = require("./services/status");
 const { sendErrorLog } = require("./utils/errorlog");
-const { checkKeystones } = require("./services/keystoneTracker");
-const { exchangeCodeForToken } = require("./utils/blizzardAuth");
-const config = require("./config");
-const fs = require("fs");
-const path = require("path");
+const log = require("./utils/log")("bot");
 
-const log = {
-  info: (...args) => console.log(colors.cyan("[INFO]"), ...args),
-  success: (...args) => console.log(colors.green("[SUCCESS]"), ...args),
-  warn: (...args) => console.log(colors.yellow("[WARN]"), ...args),
-  error: (...args) => console.error(colors.red("[ERROR]"), ...args),
-};
-
-const client = new Client({
-  intents: [
-    GatewayIntentBits.Guilds,
-    GatewayIntentBits.GuildMessages,
-    GatewayIntentBits.MessageContent,
-    GatewayIntentBits.GuildMembers,
-  ],
-  partials: [Partials.Message, Partials.Channel, Partials.Reaction],
-});
-
-client.commands = new Collection();
-client.interactions = new Collection();
-
-
-process.on("unhandledRejection", (err) => sendErrorLog(client, err, "Unhandled Rejection"));
-process.on("uncaughtException", (err) => sendErrorLog(client, err, "Uncaught Exception"));
-
-
-const commandsPath = path.join(__dirname, "Commands");
-const commandFiles = fs.readdirSync(commandsPath).filter((file) => file.endsWith(".js"));
-for (const file of commandFiles) {
-  const command = require(path.join(commandsPath, file));
-  if (command?.data?.name) {
-    client.commands.set(command.data.name, command);
-    log.info("Loaded command:", command.data.name);
-  }
+const missing = Object.entries({ DISCORD_TOKEN: config.bot.token, MONGO_URI: config.mongoUri })
+  .filter(([, value]) => !value)
+  .map(([name]) => name);
+if (missing.length) {
+  console.error(`Missing in .env: ${missing.join(", ")}. Copy example.env to .env and fill it in.`);
+  process.exit(1);
 }
 
+const intents = [GatewayIntentBits.Guilds];
+if (config.channels.welcome) intents.push(GatewayIntentBits.GuildMembers);
+const client = new Client({ intents, allowedMentions: { parse: ["users"] } });
+const commands = new Map(loadCommands().map((command) => [command.data.name, command]));
 
-const interactionsPath = path.join(__dirname, "interactions");
-if (fs.existsSync(interactionsPath)) {
-  const handlerFiles = fs.readdirSync(interactionsPath).filter((f) => f.endsWith(".js"));
-  for (const file of handlerFiles) {
-    const handler = require(path.join(interactionsPath, file));
-    if (handler?.type && typeof handler.execute === "function") {
-      client.interactions.set(file, handler);
-      log.info("Loaded interaction handler:", file, handler.type);
-    }
-  }
-}
+process.on("unhandledRejection", (error) => sendErrorLog(client, error, "Unhandled Rejection"));
+client.on(Events.Error, (error) => sendErrorLog(client, error, "Discord Client"));
+welcome(client);
 
-
-require("./misc/welcome")(client);
-
-
-client.on("interactionCreate", async (interaction) => {
+client.on(Events.InteractionCreate, async (interaction) => {
   try {
-    if (interaction.isChatInputCommand()) {
-      const command = client.commands.get(interaction.commandName);
-      if (!command) return;
-      await command.execute(interaction, client);
-      return;
-    }
-
-    if (interaction.isButton() || interaction.isAnySelectMenu?.()) {
-      if (await handleTriviaInteraction(interaction)) return;
-      for (const handler of client.interactions.values()) {
-        try {
-          const handled = await handler.execute(interaction, client);
-          if (handled) return;
-        } catch (e) {
-          log.error("Interaction handler error:", e);
-          await sendErrorLog(client, e, "Interaction Handler");
-        }
-      }
-    }
-  } catch (err) {
-    log.error("Interaction error:", err);
-    await sendErrorLog(client, err, "Interaction Error");
-    if (!interaction.deferred && !interaction.replied) {
-      await interaction.reply({ content: "❌ Something went wrong.", ephemeral: true });
-    } else {
-      await interaction.editReply({ content: "❌ Something went wrong.", components: [] });
-    }
+    if (interaction.isAutocomplete()) return await commands.get(interaction.commandName)?.autocomplete?.(interaction);
+    if (interaction.isChatInputCommand()) return await commands.get(interaction.commandName)?.execute(interaction);
+    if (await handleTriviaInteraction(interaction)) return;
+    await roleButtons.execute(interaction);
+  } catch (error) {
+    await sendErrorLog(client, error, `Interaction ${interaction.commandName ?? interaction.customId}`);
+    if (!interaction.isRepliable()) return;
+    const content = "❌ Something went wrong.";
+    const answer = interaction.deferred || interaction.replied
+      ? interaction.editReply({ content, components: [] })
+      : interaction.reply({ content, flags: MessageFlags.Ephemeral });
+    await answer.catch(() => {});
   }
 });
 
-
-client.once("ready", async () => {
-  log.success(`Logged in as ${client.user.tag}`);
-
-  await postRoles(client);
+client.once(Events.ClientReady, async () => {
+  log.info(`Logged in as ${client.user.tag}`);
+  await postRoles(client).catch((error) => sendErrorLog(client, error, "Role buttons"));
   cycleTrivia(client);
   rotateStatus(client);
-
-  try {
-    log.info("Fetching initial guild members...");
-    const members = await fetchGuildMembers("us", "area-52", "Cryptic Net");
-    await updateMythicScores("us", "area-52", members);
-  } catch (e) {
-    log.error("Initial fetch error:", e);
-    await sendErrorLog(client, e, "Initial Fetch");
-  }
-
- 
-  setInterval(async () => {
-    try {
-      log.info("Periodic refresh: fetching guild members...");
-      const members = await fetchGuildMembers("us", "area-52", "Cryptic Net");
-      await updateMythicScores("us", "area-52", members);
-      log.info("Periodic refresh complete.");
-    } catch (e) {
-      log.error("Periodic refresh error:", e);
-      await sendErrorLog(client, e, "Periodic Refresh");
-    }
-  }, 5 * 60 * 1000);
-
- 
-  setInterval(() => checkKeystones(client), 10 * 60 * 1000);
-
-  
-  setInterval(() => {
-    log.info(`💓 Heartbeat: Bot is alive as ${client.user.tag}`);
-  }, 60 * 1000);
+  keepGuildFresh();
+  watchKeystones(client);
 });
-
-
-function cleanupSimReports() {
-  const reportsDir = path.join(process.cwd(), "simc_outputs");
-  const maxAge = 5 * 60 * 60 * 1000;
-  const now = Date.now();
-
-  try {
-    if (!fs.existsSync(reportsDir)) return;
-
-    const files = fs.readdirSync(reportsDir);
-    for (const file of files) {
-      const filePath = path.join(reportsDir, file);
-      const stats = fs.statSync(filePath);
-      if (now - stats.mtimeMs > maxAge) {
-        fs.unlinkSync(filePath);
-        log.info("🗑️ Deleted old simc report:", file);
-      }
-    }
-  } catch (err) {
-    log.error("Error cleaning up simc reports:", err);
-  }
-}
-setInterval(cleanupSimReports, 30 * 60 * 1000);
-
-
-const app = express();
-app.get("/callback", async (req, res) => {
-  const { code, region = "us", state } = req.query;
-
-  try {
-    const tokenData = await exchangeCodeForToken(code, region);
-    const discordId = state; 
-
-    if (!discordId) return res.status(400).send("Missing Discord ID in state");
-    const user = await User.findOne({ discordId });
-    if (!user) return res.status(404).send("Discord user not found");
-
-    user.blizzardAuth = {
-      region,
-      access_token: tokenData.access_token,
-      refresh_token: tokenData.refresh_token,
-      expires_at: Date.now() + tokenData.expires_in * 1000,
-    };
-
-    await user.save();
-    res.send("✅ Your Blizzard account has been linked! You can close this window.");
-  } catch (err) {
-    log.error("OAuth callback error:", err);
-    res.status(500).send("Failed to link Blizzard account.");
-  }
-});
-
-app.listen(3000, () => log.success("[OAUTH] Listening on port 3000"));
-
 
 (async () => {
-  await connectDB();
-  await client.login(config.bot.token);
+  try {
+    await connectDB();
+    await client.login(config.bot.token);
+  } catch (error) {
+    console.error("Could not start:", error.message);
+    process.exit(1);
+  }
 })();
-
-
-
-
-
-
-
-
-
